@@ -1,3 +1,4 @@
+
 package teccr.justdoitcloud.service;
 
 import org.springframework.stereotype.Service;
@@ -34,8 +35,10 @@ public class TaskService {
 
     public Task autogenerateTaskForUser(User user) {
         Task task = taskGenerator.generateTask();
+
         if (task == null) {
-            throw new RuntimeException("No se pudo generar la tarea automáticamente");
+            throw new RuntimeException(
+                    "No se pudo generar la tarea automáticamente");
         }
 
         task.setUserId(user.getId());
@@ -44,34 +47,54 @@ public class TaskService {
         return taskRepository.save(task);
     }
 
-    public Optional<Task> getTaskById(Long id) {
-        if (id == null || id < 0) {
+    // Consultar una tarea verificando su propietario
+    public Optional<Task> getTaskById(Long id, Long userId) {
+
+        if (id == null || id <= 0 || userId == null || userId <= 0) {
             return Optional.empty();
         }
-        return taskRepository.findById(id);
+
+        return taskRepository.findByIdAndUserId(id, userId);
     }
 
-    public Task updateTaskFields(Long id, Task updatedTask) {
-        return taskRepository.findById(id)
-                .map(existingTask -> {
-                    if (updatedTask.getDescription() != null && !updatedTask.getDescription().trim().isEmpty()) {
-                        existingTask.setDescription(updatedTask.getDescription().trim());
-                    }
-                    if (updatedTask.getStatus() != null) {
-                        existingTask.setStatus(updatedTask.getStatus());
-                    }
-                    return taskRepository.save(existingTask);
-                })
-                .orElseThrow(() -> new RuntimeException("Task not found with id: " + id));
+    // Actualizar una tarea solamente si pertenece al usuario
+    public Optional<Task> updateTaskFields(
+            Long id, Long userId, Task updatedTask) {
+
+        Optional<Task> taskOpt =
+                taskRepository.findByIdAndUserId(id, userId);
+
+        if (taskOpt.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Task existingTask = taskOpt.get();
+
+        if (updatedTask.getDescription() != null
+                && !updatedTask.getDescription().trim().isEmpty()) {
+
+            existingTask.setDescription(
+                    updatedTask.getDescription().trim());
+        }
+
+        if (updatedTask.getStatus() != null) {
+            existingTask.setStatus(updatedTask.getStatus());
+        }
+
+        return Optional.of(taskRepository.save(existingTask));
     }
 
-    public void deleteTaskById(Long id) {
-        Optional<Task> maybeTask = taskRepository.findById(id);
-        if (maybeTask.isEmpty()) {
-            throw new RuntimeException("Task not found with id: " + id);
+    // Eliminar una tarea solamente si pertenece al usuario
+    public boolean deleteTaskById(Long id, Long userId) {
+
+        Optional<Task> taskOpt =
+                taskRepository.findByIdAndUserId(id, userId);
+
+        if (taskOpt.isEmpty()) {
+            return false;
         }
 
         taskRepository.deleteById(id);
+        return true;
     }
-
 }

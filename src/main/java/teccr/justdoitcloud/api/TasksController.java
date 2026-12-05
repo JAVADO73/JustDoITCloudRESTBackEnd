@@ -1,8 +1,10 @@
+
 package teccr.justdoitcloud.api;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
 import teccr.justdoitcloud.data.Task;
 import teccr.justdoitcloud.data.User;
 import teccr.justdoitcloud.service.TaskService;
@@ -20,48 +22,91 @@ public class TasksController {
     }
 
     @GetMapping
-    public Iterable<Task> getTasksForUser(@PathVariable Long userId) {
+    public Iterable<Task> getTasksForUser(
+            @PathVariable Long userId) {
+
         User user = new User();
         user.setId(userId);
+
         return taskService.getTasksForUser(user);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Task addTaskToUser(@PathVariable Long userId,
-                              @RequestBody(required = false) Task task,
-                              @RequestParam(name = "autogenerate", required = false) String autogenerate) {
+    public Task addTaskToUser(
+            @PathVariable Long userId,
+            @RequestBody(required = false) Task task,
+            @RequestParam(name = "autogenerate",
+                    required = false) String autogenerate) {
+
         User user = new User();
         user.setId(userId);
 
-        boolean auto = autogenerate != null && (autogenerate.isEmpty() || autogenerate.equalsIgnoreCase("true"));
+        boolean auto = autogenerate != null
+                && (autogenerate.isEmpty()
+                || autogenerate.equalsIgnoreCase("true"));
 
         if (auto) {
-            // Ignorar el cuerpo y usar el generador para crear la tarea
             return taskService.autogenerateTaskForUser(user);
         }
 
-        // Flujo normal: crear usando el Task provisto en el body
         if (task == null) {
-            throw new IllegalArgumentException("Task body is required when autogenerate is not used");
+            throw new IllegalArgumentException(
+                    "Task body is required when autogenerate is not used");
         }
+
         return taskService.addTaskToUser(user, task);
     }
 
+    // Consultar tarea
     @GetMapping("/{id}")
-    public ResponseEntity<Task> getTaskById(@PathVariable Long id) {
-        Optional<Task> taskOpt = taskService.getTaskById(id);
-        return taskOpt.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
+    public ResponseEntity<Task> getTaskById(
+            @PathVariable Long userId,
+            @PathVariable Long id) {
+
+        Optional<Task> taskOpt =
+                taskService.getTaskById(id, userId);
+
+        return taskOpt
+                .map(ResponseEntity::ok)
+                .orElseGet(() ->
+                        ResponseEntity.notFound().build());
     }
 
+    // Actualizar tarea
     @PatchMapping("/{id}")
-    public Task updateTask(@PathVariable Long id, @RequestBody Task task) {
-        return taskService.updateTaskFields(id, task);
+    public ResponseEntity<Task> updateTask(
+            @PathVariable Long userId,
+            @PathVariable Long id,
+            @RequestBody Task task) {
+
+        Optional<Task> updatedTask =
+                taskService.updateTaskFields(id, userId, task);
+
+        if (updatedTask.isEmpty()) {
+            return ResponseEntity
+                    .status(HttpStatus.FORBIDDEN)
+                    .build();
+        }
+
+        return ResponseEntity.ok(updatedTask.get());
     }
 
+    // Eliminar tarea
     @DeleteMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteTask(@PathVariable Long id) {
-        taskService.deleteTaskById(id);
+    public ResponseEntity<Void> deleteTask(
+            @PathVariable Long userId,
+            @PathVariable Long id) {
+
+        boolean deleted =
+                taskService.deleteTaskById(id, userId);
+
+        if (!deleted) {
+            return ResponseEntity
+                    .status(HttpStatus.FORBIDDEN)
+                    .build();
+        }
+
+        return ResponseEntity.noContent().build();
     }
 }
